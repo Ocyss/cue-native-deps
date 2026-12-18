@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_OS:-} == Linux ]] || exit 1
-export target=x86_64-w64-mingw32 sdk="$PWD/work/sdk"
+export target=$ARCH-w64-mingw32 sdk="$PWD/work/sdk"
 export prefix="$sdk/$target"
 export PATH="$sdk/bin:$PATH"
 export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig"
@@ -29,12 +29,12 @@ fetch_source mpv https://github.com/mpv-player/mpv.git
 mkdir work/ffbuild
 (
     cd work/ffbuild
-    ../ffmpeg/configure --prefix="$prefix" --shlibdir="$prefix/bin" --arch=x86_64 --target-os=mingw32 \
+    ../ffmpeg/configure --prefix="$prefix" --shlibdir="$prefix/bin" --arch="$ARCH" --target-os=mingw32 \
         --enable-cross-compile --cross-prefix="$target-" --pkg-config=pkgconf \
         --pkg-config-flags=--static --disable-shared --enable-static --enable-pic \
         --disable-programs --disable-doc --disable-avdevice --disable-devices \
         --disable-encoders --disable-muxers --disable-gpl --disable-nonfree \
-        --disable-autodetect --enable-w32threads --enable-x86asm \
+        --disable-autodetect --enable-w32threads  \
         --enable-avcodec --enable-avformat --enable-avutil --enable-avfilter \
         --enable-swresample --enable-swscale --enable-libdav1d --enable-zlib \
         --enable-network --enable-schannel --enable-protocol=file,http,https,tls,tcp,udp,hls,crypto \

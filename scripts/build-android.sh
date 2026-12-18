@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true ]] || exit 1
+case "$ABI" in
+    arm64-v8a) arch=arm64; triple=aarch64 ;;
+    armeabi-v7a) arch=armv7l; triple=armv7a ;;
+    x86_64) arch=x86_64; triple=x86_64 ;;
+    *) exit 2 ;;
+esac
 root=$PWD
 bs=$root/work/android/buildscripts
 export PYTHONPATH=$root/work/python
@@ -37,22 +43,24 @@ if [[ -f $root/work/android-deps.tar.zst ]]; then
 else
     ./include/download-deps.sh
     tar --exclude=.git -cf - deps scripts include buildall.sh | zstd -T0 -3 -o "$root/dist/android-sources.tar.zst"
-    ./buildall.sh --arch arm64 --only-deps mpv
-    tar -cf - prefix deps/ffmpeg/_build_arm64/{config.h,ffbuild/config.mak,lib*/*.a} |
+    ./buildall.sh --arch "$arch" --only-deps mpv
+    tar -cf - prefix deps/ffmpeg/_build_$arch/{config.h,ffbuild/config.mak,lib*/*.a} |
         zstd -T0 -3 -o "$root/work/android-deps.tar.zst"
     echo ready > "$root/work/android.ready"
 fi
-prefix=$bs/prefix/arm64
-ffbuild=$bs/deps/ffmpeg/_build_arm64
+prefix=$bs/prefix/$arch
+ffbuild=$bs/deps/ffmpeg/_build_$arch
 cd "$root"
 for opt in JNI MEDIACODEC H264_MEDIACODEC_DECODER HTTPS_PROTOCOL; do
     grep -Fx "CONFIG_$opt=yes" "$ffbuild/ffbuild/config.mak"
 done
-bash scripts/merge.sh android "$prefix" "$ffbuild" aarch64-linux-android26-clang
-"$bs/buildall.sh" --arch arm64 -n mpv
-python scripts/check-mpv.py "$bs/deps/mpv/_build_arm64"
+os=android
+if [[ $arch == armv7l ]]; then os=androideabi; fi
+bash scripts/merge.sh android "$prefix" "$ffbuild" "${triple}-linux-${os}26-clang"
+"$bs/buildall.sh" --arch "$arch" -n mpv
+python scripts/check-mpv.py "$bs/deps/mpv/_build_$arch"
 mkdir work/runtime
-cp -L "$prefix/lib/libavcodec.so" "$prefix/lib/libmpv.so" work/runtime/
+cp -L "$prefix/lib/libffmpeg.so" "$prefix/lib/libmpv.so" work/runtime/
 llvm-strip --strip-unneeded work/runtime/*.so
 python scripts/android.py
 cd dist

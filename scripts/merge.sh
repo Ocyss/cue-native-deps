@@ -13,7 +13,7 @@ done
 
 # Keep each component's headers and version, redirect all consumers to one ABI.
 name=ffmpeg
-if [[ $platform == android ]]; then name=avcodec; fi
+
 archives=()
 for part in avcodec avformat avfilter swresample swscale avutil; do
     base=lib$part
@@ -46,7 +46,7 @@ if [[ $platform == windows ]]; then
         -lole32 -luuid -luser32 -lmfuuid -lstrmiids -lshlwapi -lpsapi -ladvapi32 -lshell32 -lgdi32
 else
     { echo '{ global:'; sort -u work/exports | sed 's/$/;/'; echo 'local: *; };'; } > work/ffmpeg.map
-    "$cc" "${args[@]}" -Wl,--version-script=work/ffmpeg.map -Wl,-soname,libavcodec.so \
-        -Wl,-z,defs,-z,max-page-size=16384 -o "$lib/libavcodec.so" -lxml2 \
+    "$cc" "${args[@]}" -Wl,--version-script=work/ffmpeg.map -Wl,-soname,libffmpeg.so \
+        -Wl,-z,defs,-z,max-page-size=16384 -o "$lib/libffmpeg.so" -lxml2 \
         -lmbedtls -lmbedx509 -lmbedcrypto -lz -landroid -lmediandk -llog -ldl -lm -latomic
 fi

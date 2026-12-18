@@ -6,16 +6,18 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from elftools.elf.elffile import ELFFile
 
-manifest = dict(abi="arm64-v8a", minSdk=26, targetSdk=36, commit=os.environ["GITHUB_SHA"],
+abi = os.environ["ABI"]
+machine = {"arm64-v8a":"EM_AARCH64", "armeabi-v7a":"EM_ARM", "x86_64":"EM_X86_64"}[abi]
+manifest = dict(abi=abi, minSdk=26, targetSdk=36, commit=os.environ["GITHUB_SHA"],
                 ffmpeg_license="LGPL-3.0-or-later", mpv_gpl=False,
                 components=dict(line.split() for line in Path("work/components.txt").read_text().splitlines()),
                 libraries={})
 system = set("libc.so libdl.so libm.so liblog.so libandroid.so libmediandk.so libz.so libEGL.so libGLESv2.so libGLESv3.so libOpenSLES.so libaaudio.so libjnigraphics.so libvulkan.so".split())
 required = {
-    "libavcodec.so": "av_jni_set_java_vm avformat_open_input avcodec_send_packet swr_convert av_frame_alloc avfilter_graph_alloc sws_scale",
+    "libffmpeg.so": "av_jni_set_java_vm avformat_open_input avcodec_send_packet swr_convert av_frame_alloc avfilter_graph_alloc sws_scale",
     "libmpv.so": "mpv_create mpv_initialize mpv_render_context_create mpv_command",
 }
-with ZipFile("dist/cue-libmpv-arm64-v8a.aar", "w", ZIP_DEFLATED) as aar:
+with ZipFile(f"dist/cue-native-android-{abi}.aar", "w", ZIP_DEFLATED) as aar:
     aar.writestr("AndroidManifest.xml", """<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="icu.ocyss.cue.libmpv">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
 </manifest>""")
@@ -24,7 +26,7 @@ with ZipFile("dist/cue-libmpv-arm64-v8a.aar", "w", ZIP_DEFLATED) as aar:
         path = Path("work/runtime") / name
         with path.open("rb") as stream:
             elf = ELFFile(stream)
-            if elf["e_machine"] != "EM_AARCH64" or any(
+            if elf["e_machine"] != machine or any(
                 s["p_align"] < 16384 for s in elf.iter_segments(type="PT_LOAD")
             ):
                 raise SystemExit(f"Bad ABI or alignment: {name}")
@@ -34,7 +36,7 @@ with ZipFile("dist/cue-libmpv-arm64-v8a.aar", "w", ZIP_DEFLATED) as aar:
             print(name, soname, needed)
             if soname != name or needed - system - required.keys():
                 raise SystemExit(f"Unexpected dependencies or SONAME: {name}")
-            if name == "libmpv.so" and "libavcodec.so" not in needed:
+            if name == "libmpv.so" and "libffmpeg.so" not in needed:
                 raise SystemExit("Missing merged FFmpeg dependency")
             exports = {s.name for s in elf.get_section_by_name(".dynsym").iter_symbols()
                        if s["st_shndx"] != "SHN_UNDEF"}
@@ -42,5 +44,5 @@ with ZipFile("dist/cue-libmpv-arm64-v8a.aar", "w", ZIP_DEFLATED) as aar:
             if missing:
                 raise SystemExit(f"Missing exports: {missing}")
         manifest["libraries"][name] = dict(imports=sorted(needed), sha256=hashlib.sha256(path.read_bytes()).hexdigest())
-        aar.write(path, "jni/arm64-v8a/" + name)
+        aar.write(path, f"jni/{abi}/" + name)
 Path("dist/android-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

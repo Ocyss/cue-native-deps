@@ -2,7 +2,7 @@ name: Cue native runtimes
 
 on:
   push:
-    branches: [main]
+    branches: [main, ci/platforms]
     paths:
       - versions.json
       - mise.toml
@@ -25,6 +25,12 @@ permissions:
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    env:
+      ARCH: ${{ matrix.arch }}
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
@@ -43,7 +49,7 @@ jobs:
       - id: key
         run: |
           hash=$(jq -Sc 'del(.ffmpeg, .mpv, .android_recipe)' versions.json | sha256sum | cut -d' ' -f1)
-          echo "key=win64-llvm-$hash-${{ hashFiles('scripts/bootstrap.sh', 'scripts/prepare.py', 'scripts/static.sh', 'patches/**') }}" >> "$GITHUB_OUTPUT"
+          echo "key=win-${{ matrix.arch }}-llvm-$hash-${{ hashFiles('scripts/bootstrap.sh', 'scripts/prepare.py', 'scripts/static.sh', 'patches/**') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
         id: sdk
         if: ${{ !inputs.clean }}
@@ -66,7 +72,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: build-logs
+          name: build-logs-${{ matrix.arch }}
           path: |
             work/build/**/*.log
             work/ffbuild/ffbuild/config.log
@@ -74,14 +80,19 @@ jobs:
           retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-x86_64
+          name: windows-${{ matrix.arch }}
           path: dist/
           if-no-files-found: error
           compression-level: 0
 
   smoke:
     needs: build
-    runs-on: windows-2025
+    strategy:
+      matrix:
+        arch: [x86_64, aarch64]
+    runs-on: ${{ matrix.arch == 'aarch64' && 'windows-11-arm' || 'windows-2025' }}
+    env:
+      ARCH: ${{ matrix.arch }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -89,16 +100,21 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: windows-x86_64
+          name: windows-${{ matrix.arch }}
           path: dist
       - name: Install mise with PowerShell
         shell: pwsh
         run: |
           $version = '2026.12.11'
           $expected = '9918483f0ce7245391caee30dd227b8c54cb598799119987869adf1562d7a09b'
+          $cpu = 'x64'
+          if ($env:ARCH -eq 'aarch64') {
+            $cpu = 'arm64'
+            $expected = '07c88730311b72b8f8e11c986be177daffb63e469c6c82af9097d9955beeca7f'
+          }
           $zip = Join-Path $env:RUNNER_TEMP 'mise.zip'
           $dest = Join-Path $env:RUNNER_TEMP 'mise-bin'
-          Invoke-WebRequest "https://github.com/jdx/mise/releases/download/v$version/mise-v$version-windows-x64.zip" -OutFile $zip -MaximumRetryCount 3
+          Invoke-WebRequest "https://github.com/jdx/mise/releases/download/v$version/mise-v$version-windows-$cpu.zip" -OutFile $zip -MaximumRetryCount 3
           if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Invalid mise checksum' }
           Expand-Archive -LiteralPath $zip -DestinationPath $dest
           $exe = Get-ChildItem $dest -Recurse -File -Filter mise.exe | Select-Object -First 1
@@ -112,6 +128,12 @@ jobs:
           mise exec -- python scripts/smoke.py
 
   android:
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    env:
+      ABI: ${{ matrix.abi }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -124,7 +146,7 @@ jobs:
       - uses: actions/cache/restore@v4
         id: android-cache
         with:
-          key: android26-${{ hashFiles('versions.json', 'scripts/build-android.sh', 'scripts/bootstrap.sh') }}
+          key: android26-${{ matrix.abi }}-${{ hashFiles('versions.json', 'scripts/build-android.sh', 'scripts/bootstrap.sh') }}
           path: |
             work/android-deps.tar.zst
             dist/android-sources.tar.zst
@@ -138,40 +160,14 @@ jobs:
       - uses: actions/cache/save@v4
         if: ${{ !cancelled() && steps.android-cache.outputs.cache-hit != 'true' && hashFiles('work/android.ready') != '' }}
         with:
-          key: android26-${{ hashFiles('versions.json', 'scripts/build-android.sh', 'scripts/bootstrap.sh') }}
+          key: android26-${{ matrix.abi }}-${{ hashFiles('versions.json', 'scripts/build-android.sh', 'scripts/bootstrap.sh') }}
           path: |
             work/android-deps.tar.zst
             dist/android-sources.tar.zst
       - uses: actions/upload-artifact@v4
         with:
-          name: android-arm64
+          name: android-${{ matrix.abi }}
           path: dist/
           if-no-files-found: error
           compression-level: 0
 
-  release:
-    needs: [smoke, android]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: windows-x86_64
-          path: dist
-      - uses: actions/download-artifact@v4
-        with:
-          name: android-arm64
-          path: dist
-      - name: Publish verified archives
-        working-directory: dist
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sha256sum --check SHA256SUMS SHA256SUMS.android
-          tag="native-${GITHUB_SHA:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Cue Windows x86_64 + Android arm64 · ${GITHUB_SHA:0:12}" \
-            --notes "Windows now uses ffmpeg.dll and libmpv-2.dll. Android arm64 AAR includes libmpv.so and merged libavcodec.so. FFmpeg LGPL 2.1+ on Windows, LGPL 3.0+ on Android (mbedTLS), mpv GPL disabled. See manifests, source archives and tagged build scripts." \
-            ./*.tar.zst ./*.aar ./*.json SHA256SUMS*

@@ -27,7 +27,7 @@ for name, required in symbols.items():
     dll = runtime / ("libmpv-2.dll" if name == "libmpv" else "ffmpeg.dll")
     major = 2 if name == "libmpv" else None
     pe = pefile.PE(str(dll))
-    if pe.FILE_HEADER.Machine != 0x8664 or not pe.is_dll():
+    if pe.FILE_HEADER.Machine != {"x86_64":0x8664,"aarch64":0xaa64,"i686":0x14c}[os.environ["ARCH"]] or not pe.is_dll():
         raise SystemExit(f"Expected x64 DLL: {dll}")
     exports = {entry.name for entry in pe.DIRECTORY_ENTRY_EXPORT.symbols}
     for symbol in required:
@@ -53,10 +53,10 @@ if missing:
     raise SystemExit(f"libmpv does not directly import {missing}")
 manifest = dict(components=dict(line.split() for line in Path("work/components.txt").read_text().splitlines()),
                 ffmpeg_license="LGPL-2.1-or-later", mpv_gpl=False,
-                platform="windows", arch="x86_64", commit=os.environ["GITHUB_SHA"],
+                platform="windows", arch=os.environ["ARCH"], commit=os.environ["GITHUB_SHA"],
                 versions=json.loads(Path("versions.json").read_text()), libraries=libraries)
 data = json.dumps(manifest, indent=2) + "\n"
 (runtime / "manifest.json").write_text(data)
 Path("dist/manifest.json").write_text(data)
-subprocess.run(["tar", "--zstd", "-cf", "dist/cue-native-windows-x86_64.tar.zst",
+subprocess.run(["tar", "--zstd", "-cf", f"dist/cue-native-windows-{os.environ['ARCH']}.tar.zst",
                 "-C", runtime, "manifest.json", *(p.name for p in files)], check=True)

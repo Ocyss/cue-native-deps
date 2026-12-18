@@ -9,7 +9,7 @@ import wave
 from pathlib import Path
 
 out = Path("runtime").resolve()
-with tarfile.open("dist/cue-native-windows-x86_64.tar.zst", "r:zst") as archive:
+with tarfile.open(f"dist/cue-native-windows-{os.environ['ARCH']}.tar.zst", "r:zst") as archive:
     archive.extractall(out, filter="data")
 if (out / "manifest.json").read_bytes() != Path("dist/manifest.json").read_bytes():
     raise SystemExit("Release and runtime manifests differ")
