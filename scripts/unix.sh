@@ -76,17 +76,17 @@ EOF
     common+=(--cross-file="$root/work/cross.ini")
     ff+=(--enable-cross-compile --target-os=darwin --arch="$family" --cc="clang -target $triple"
          --sysroot="$sysroot" --enable-securetransport --enable-videotoolbox --disable-vulkan)
-    mpv+=(-Dswift-build=disabled -Davfoundation=disabled -Db_lundef=true
+    mpv+=(-Davfoundation=disabled -Db_lundef=true
         "-Dc_link_args=['-lc++','-framework','CoreGraphics','-framework','CoreVideo','-framework','VideoToolbox']"
         "-Dobjc_link_args=['-lc++','-framework','CoreGraphics','-framework','CoreVideo','-framework','VideoToolbox']")
     if [[ $SDK == macosx ]]; then
         library=libffmpeg.dylib
         player=libmpv.2.dylib
-        mpv+=(-Dcoreaudio=enabled)
+        mpv+=(-Dcoreaudio=enabled -Dswift-build=enabled "-Dswift-flags=-target $triple")
     else
         library=FFmpeg
         player=Libmpv
-        mpv+=(-Dcoreaudio=disabled -Dcocoa=disabled -Daudiounit=enabled -Dvideotoolbox-gl=disabled)
+        mpv+=(-Dswift-build=disabled -Dcoreaudio=disabled -Dcocoa=disabled -Daudiounit=enabled -Dvideotoolbox-gl=disabled)
         if [[ $SDK != xros ]]; then mpv+=(-Dios-gl=enabled); fi
         printf '#!/usr/bin/env python3\nprint("%s,0.0", end="")\n' "$sysroot" > work/src/mpv/TOOLS/macos-sdk-version.py
     fi

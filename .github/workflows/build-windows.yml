@@ -2,7 +2,7 @@ name: Cue native runtimes
 
 on:
   push:
-    branches: [main, ci/platforms]
+    branches: [main]
     paths:
       - versions.json
       - mise.toml
