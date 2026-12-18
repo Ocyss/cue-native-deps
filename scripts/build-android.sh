@@ -32,9 +32,16 @@ sed -i 's/--nm=llvm-nm/--nm=llvm-nm --ar=llvm-ar --ranlib=llvm-ranlib --strip=ll
 sed -i 's/--disable-static --enable-shared --enable-{gpl,version3}/--enable-static --enable-shared --enable-pic --disable-gpl --enable-version3 --disable-nonfree --disable-avdevice/; /--enable-encoder=/d; /--enable-muxer=/d' scripts/ffmpeg.sh
 sed -i 's/-Dlibmpv=true/-Dgpl=false -Dbuild-date=false -Dlibmpv=true -Dcpp_link_args=-static-libstdc++/' scripts/mpv.sh
 sed -i 's/ -lc++|/ -lc++_static -lc++abi|/' scripts/libplacebo.sh
-./include/download-deps.sh
-tar --exclude=.git -cf - deps scripts include buildall.sh | zstd -T0 -3 -o "$root/dist/android-sources.tar.zst"
-./buildall.sh --arch arm64 --only-deps mpv
+if [[ -f $root/work/android-deps.tar.zst ]]; then
+    tar --zstd -xf "$root/work/android-deps.tar.zst"
+else
+    ./include/download-deps.sh
+    tar --exclude=.git -cf - deps scripts include buildall.sh | zstd -T0 -3 -o "$root/dist/android-sources.tar.zst"
+    ./buildall.sh --arch arm64 --only-deps mpv
+    tar -cf - prefix deps/ffmpeg/_build_arm64/{config.h,ffbuild/config.mak,lib*/*.a} |
+        zstd -T0 -3 -o "$root/work/android-deps.tar.zst"
+    echo ready > "$root/work/android.ready"
+fi
 prefix=$bs/prefix/arm64
 ffbuild=$bs/deps/ffmpeg/_build_arm64
 cd "$root"

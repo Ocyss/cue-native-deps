@@ -121,12 +121,27 @@ jobs:
       - uses: jdx/mise-action@v3
         with:
           install: false
-      - run: |
+      - uses: actions/cache/restore@v4
+        id: android-cache
+        with:
+          key: android26-${{ hashFiles('versions.json', 'scripts/build-android.sh', 'scripts/bootstrap.sh') }}
+          path: |
+            work/android-deps.tar.zst
+            dist/android-sources.tar.zst
+      - name: Build and inspect Android AAR
+        run: |
           mise trust
           mise run bootstrap
           mise use --path mise.local.toml meson@1.11
           sudo apt-get install -y gperf
           mise run android
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && steps.android-cache.outputs.cache-hit != 'true' && hashFiles('work/android.ready') != '' }}
+        with:
+          key: android26-${{ hashFiles('versions.json', 'scripts/build-android.sh', 'scripts/bootstrap.sh') }}
+          path: |
+            work/android-deps.tar.zst
+            dist/android-sources.tar.zst
       - uses: actions/upload-artifact@v4
         with:
           name: android-arm64

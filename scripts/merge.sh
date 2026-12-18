@@ -35,7 +35,10 @@ for symbol in map(str.strip, sys.stdin):
     mv "$lib/$base".* "$build/original/"
     sed -i -E '/^(Requires(\.private)?|Libs\.private):/d; s/^Libs:.*/Libs: -L${libdir} -l'"$name"'/' "$pc"
 done
-args=(-shared -L"$lib" -Wl,--whole-archive "${archives[@]}" -Wl,--no-whole-archive -ldav1d -lz)
+# FFmpeg reuses private objects (e.g. Vulkan helpers) across archives.
+# Make only the exported API linker roots so lld pulls each helper once.
+sort -u work/exports | sed 's/^/-Wl,-u,/' > work/roots.rsp
+args=(-shared -L"$lib" @work/roots.rsp "${archives[@]}" -ldav1d -lz)
 if [[ $platform == windows ]]; then
     { echo EXPORTS; sort -u work/exports; } > work/ffmpeg.def
     "$cc" "${args[@]}" work/ffmpeg.def -Wl,--out-implib,"$lib/libffmpeg.dll.a" \
