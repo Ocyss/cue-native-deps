@@ -15,6 +15,8 @@ fetch() {
 }
 fetch ffmpeg FFmpeg/FFmpeg .ffmpeg
 fetch mpv mpv-player/mpv .mpv
+fetch vulkan KhronosGroup/Vulkan-Headers .static.vulkan-header
+export CPATH="$root/work/src/vulkan/include"
 fetch placebo haasn/libplacebo .static.libplacebo
 fetch placebo/3rdparty/glad Dav1dde/glad .static.glad
 fetch placebo/3rdparty/fast_float fastfloat/fast_float .static.fast_float
@@ -26,6 +28,7 @@ ff=(--prefix="$prefix" --enable-pic --disable-shared --enable-static --disable-g
 jobs=$(getconf _NPROCESSORS_ONLN)
 dep() {
     local name=$1
+    if [[ -f work/cache.tar.zst ]]; then return; fi
     shift
     meson setup "work/b-$name" "work/src/$name" "${common[@]}" --default-library=static "$@"
     meson install -C "work/b-$name"
@@ -95,8 +98,14 @@ EOF
     dep ass -Dfontconfig=disabled -Dcoretext=enabled -Dtest=disabled -Dcompare=disabled -Dprofile=disabled -Dfuzz=disabled -Dcheckasm=disabled
 fi
 dep placebo -Dvulkan=disabled -Ddemos=false
-mkdir work/ff
-(cd work/ff; ../src/ffmpeg/configure "${ff[@]}"; make -j"$jobs"; make install)
+if [[ -f work/cache.tar.zst ]]; then
+    zstd -dc work/cache.tar.zst | tar -xf -
+else
+    mkdir work/ff
+    (cd work/ff; ../src/ffmpeg/configure "${ff[@]}"; make -j"$jobs"; make install)
+    tar -cf - work/prefix work/ff/config.h work/ff/ffbuild/config.mak | zstd -T0 -3 -o work/cache.tar.zst
+    echo ok > work/cache.ready
+fi
 grep -Fx '#define FFMPEG_LICENSE "LGPL version 2.1 or later"' work/ff/config.h
 grep -Fx 'CONFIG_HTTPS_PROTOCOL=yes' work/ff/ffbuild/config.mak
 parts=(libavcodec libavformat libavfilter libswresample libswscale libavutil)

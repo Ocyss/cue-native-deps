@@ -208,12 +208,94 @@ jobs:
           else
             for tool in nasm pkg-config zstd; do command -v "$tool" || brew install "$tool"; done
           fi
+      - uses: actions/cache/restore@v4
+        id: deps
+        if: ${{ !inputs.clean }}
+        with:
+          key: unix1-${{ matrix.sdk }}-${{ matrix.cpu }}-${{ hashFiles('versions.json', 'scripts/unix.sh') }}
+          path: work/cache.tar.zst
       - name: Build and verify
         run: mise run unix
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && steps.deps.outputs.cache-hit != 'true' && !inputs.clean && hashFiles('work/cache.ready') != '' }}
+        with:
+          key: unix1-${{ matrix.sdk }}-${{ matrix.cpu }}-${{ hashFiles('versions.json', 'scripts/unix.sh') }}
+          path: work/cache.tar.zst
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.sdk }}-${{ matrix.cpu }}
           path: dist/
           compression-level: 0
           if-no-files-found: error
+
+  apple:
+    needs: unix
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '{macosx,iphone*,appletv*}-*'
+          path: incoming
+      - uses: jdx/mise-action@v3
+        with:
+          install: false
+      - run: |
+          mise trust
+          mise use --path mise.local.toml python@3.12
+          mise exec -- python scripts/apple.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apple
+          path: |
+            dist/universal
+            dist/*.zip
+          if-no-files-found: error
+
+  package:
+    needs: [apple, android, smoke]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: incoming
+      - uses: jdx/mise-action@v3
+        with:
+          install: false
+      - run: |
+          mise trust
+          mise use --path mise.local.toml python@3.12
+          mise exec -- python scripts/release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    needs: package
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: dist
+      - working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS
+          tag="native-${GITHUB_SHA:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Cue native · ${GITHUB_SHA:0:12}" \
+            --notes "Windows, Android, Linux, macOS, iOS and tvOS. Android now loads libffmpeg.so. FFmpeg LGPL 3+ on Android and LGPL 2.1+ elsewhere. mpv GPL disabled. See manifest.json, LICENSES and sources." ./*
 
