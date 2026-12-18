@@ -91,11 +91,22 @@ jobs:
         with:
           name: windows-x86_64
           path: dist
-      - uses: jdx/mise-action@v3
-        with:
-          install: false
+      - name: Install mise with PowerShell
+        shell: pwsh
+        run: |
+          $version = '2026.12.11'
+          $expected = '9918483f0ce7245391caee30dd227b8c54cb598799119987869adf1562d7a09b'
+          $zip = Join-Path $env:RUNNER_TEMP 'mise.zip'
+          $dest = Join-Path $env:RUNNER_TEMP 'mise-bin'
+          Invoke-WebRequest "https://github.com/jdx/mise/releases/download/v$version/mise-v$version-windows-x64.zip" -OutFile $zip -MaximumRetryCount 3
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Invalid mise checksum' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $dest
+          $exe = Get-ChildItem $dest -Recurse -File -Filter mise.exe | Select-Object -First 1
+          if (!$exe) { throw 'mise.exe missing from archive' }
+          $exe.DirectoryName >> $env:GITHUB_PATH
       - name: Load DLLs and play WAV
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           mise trust
           mise use --path mise.local.toml python@3.14
           mise exec -- python scripts/smoke.py

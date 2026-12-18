@@ -36,10 +36,11 @@ for name, required in symbols.items():
             raise SystemExit(f"{dll}: missing {symbol}")
     dump = subprocess.check_output(
         [os.environ["target"] + "-objdump", "-p", dll], text=True)
-    imports = set(re.findall(r"dll name:\s+(\S+)", dump.lower()))
-    normal = {item.dll.decode().lower() for item in pe.DIRECTORY_ENTRY_IMPORT}
-    if not normal <= imports:
-        raise SystemExit(f"{dll}: objdump missed {normal - imports}")
+    # objdump also lists the DLL's own name in the export table.
+    reported = set(re.findall(r"dll name:\s+(\S+)", dump.lower()))
+    imports = {item.dll.decode().lower() for item in pe.DIRECTORY_ENTRY_IMPORT}
+    if not imports <= reported:
+        raise SystemExit(f"{dll}: objdump missed {imports - reported}")
     imports.update(item.dll.decode().lower() for item in getattr(pe, "DIRECTORY_ENTRY_DELAY_IMPORT", []))
     print(dll.name, sorted(imports))
     if any(dep.startswith(("libgcc", "libstdc++", "libwinpthread", "libc++", "libunwind",
