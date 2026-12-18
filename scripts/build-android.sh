@@ -28,6 +28,7 @@ fetch deps/libplacebo/3rdparty/glad Dav1dde/glad .static.glad
 fetch deps/libplacebo/3rdparty/fast_float fastfloat/fast_float .static.fast_float
 # Upstream pins the remaining tarball versions in include/depinfo.sh.
 sed -i 's/local apilvl=23/local apilvl=26/' buildall.sh
+sed -i 's/--nm=llvm-nm/--nm=llvm-nm --ar=llvm-ar --ranlib=llvm-ranlib --strip=llvm-strip/' scripts/ffmpeg.sh
 sed -i 's/--disable-static --enable-shared --enable-{gpl,version3}/--enable-static --enable-shared --enable-pic --disable-gpl --enable-version3 --disable-nonfree --disable-avdevice/; /--enable-encoder=/d; /--enable-muxer=/d' scripts/ffmpeg.sh
 sed -i 's/-Dlibmpv=true/-Dgpl=false -Dbuild-date=false -Dlibmpv=true -Dcpp_link_args=-static-libstdc++/' scripts/mpv.sh
 sed -i 's/ -lc++|/ -lc++_static -lc++abi|/' scripts/libplacebo.sh
