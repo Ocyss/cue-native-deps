@@ -22,6 +22,7 @@ for part in avcodec avformat avfilter swresample swscale avutil; do
     echo "$part $(awk '/^Version:/ {print $2}' "$pc")" >> work/components.txt
     if [[ $platform == windows ]]; then
         "$target-nm" -g --defined-only -j "$build/$base/$base.a" |
+        { if [[ $ARCH == i686 ]]; then sed 's/^_//'; else cat; fi; } |
             python -c 'import fnmatch,re,sys
 text = open(sys.argv[1]).read().split("global:")[1].split("local:")[0]
 patterns = re.findall(r"([a-zA-Z_][a-zA-Z_0-9*]*)\s*;", text)

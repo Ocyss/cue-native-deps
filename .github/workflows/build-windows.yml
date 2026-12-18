@@ -11,8 +11,12 @@ on:
       - .github/workflows/build-windows.yml
   workflow_dispatch:
     inputs:
+      scope:
+        type: choice
+        default: all
+        options: [all, windows, android, linux, apple, macos, mobile, windows-x86, musl, intel-simulators, visionos]
       publish:
-        description: Publish a release after Windows tests pass (main only)
+        description: Publish only after the complete default matrix passes on main
         type: boolean
         default: true
       clean:
@@ -24,12 +28,28 @@ permissions:
   contents: read
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      windows: ${{ steps.plan.outputs.windows }}
+      android: ${{ steps.plan.outputs.android }}
+      unix: ${{ steps.plan.outputs.unix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          SCOPE: ${{ inputs.scope || 'all' }}
+        run: python3 scripts/plan.py
+
   build:
-    if: "!contains(github.event.head_commit.message, '[unix only]') || github.ref == 'refs/heads/main'"
+    needs: plan
+    if: needs.plan.outputs.windows != '[]'
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86_64, aarch64]
+        arch: ${{ fromJSON(needs.plan.outputs.windows) }}
     env:
       ARCH: ${{ matrix.arch }}
     runs-on: ubuntu-24.04
@@ -88,6 +108,7 @@ jobs:
 
   smoke:
     needs: build
+    if: inputs.scope != 'windows-x86'
     strategy:
       matrix:
         arch: [x86_64, aarch64]
@@ -129,11 +150,12 @@ jobs:
           mise exec -- python scripts/smoke.py
 
   android:
-    if: "!contains(github.event.head_commit.message, '[unix only]') || github.ref == 'refs/heads/main'"
+    needs: plan
+    if: needs.plan.outputs.android != '[]'
     strategy:
       fail-fast: false
       matrix:
-        abi: [arm64-v8a, armeabi-v7a, x86_64]
+        abi: ${{ fromJSON(needs.plan.outputs.android) }}
     env:
       ABI: ${{ matrix.abi }}
     runs-on: ubuntu-24.04
@@ -147,6 +169,7 @@ jobs:
           install: false
       - uses: actions/cache/restore@v4
         id: android-cache
+        if: ${{ !inputs.clean }}
         with:
           key: android26-${{ matrix.abi }}-${{ hashFiles('versions.json', 'scripts/build-android.sh', 'scripts/bootstrap.sh') }}
           path: |
@@ -160,7 +183,7 @@ jobs:
           sudo apt-get install -y gperf
           mise run android
       - uses: actions/cache/save@v4
-        if: ${{ !cancelled() && steps.android-cache.outputs.cache-hit != 'true' && hashFiles('work/android.ready') != '' }}
+        if: ${{ !cancelled() && !inputs.clean && steps.android-cache.outputs.cache-hit != 'true' && hashFiles('work/android.ready') != '' }}
         with:
           key: android26-${{ matrix.abi }}-${{ hashFiles('versions.json', 'scripts/build-android.sh', 'scripts/bootstrap.sh') }}
           path: |
@@ -174,18 +197,12 @@ jobs:
           compression-level: 0
 
   unix:
+    needs: plan
+    if: needs.plan.outputs.unix != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {sdk: linux, cpu: x86_64, runner: ubuntu-24.04}
-          - {sdk: linux, cpu: aarch64, runner: ubuntu-24.04-arm}
-          - {sdk: macosx, cpu: arm64, runner: macos-15}
-          - {sdk: macosx, cpu: x86_64, runner: macos-15}
-          - {sdk: iphoneos, cpu: arm64, runner: macos-15}
-          - {sdk: iphonesimulator, cpu: arm64, runner: macos-15}
-          - {sdk: appletvos, cpu: arm64, runner: macos-15}
-          - {sdk: appletvsimulator, cpu: arm64, runner: macos-15}
+        include: ${{ fromJSON(needs.plan.outputs.unix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     env:
@@ -202,6 +219,7 @@ jobs:
         run: |
           mise trust
           mise use --path mise.local.toml python@3.12 ninja@1.13.1 uv@0.9.18 meson@1.11
+          if [[ $SDK == musl ]]; then exit 0; fi
           if [[ $SDK == linux ]]; then
             sudo apt-get update -qq
             sudo apt-get install -y nasm libass-dev libdav1d-dev libgnutls28-dev libva-dev libasound2-dev libpulse-dev libegl-dev libgl-dev libxrandr-dev libxpresent-dev libxss-dev libxinerama-dev libxkbcommon-dev libwayland-dev wayland-protocols patchelf
@@ -215,7 +233,14 @@ jobs:
           key: unix1-${{ matrix.sdk }}-${{ matrix.cpu }}-${{ hashFiles('versions.json', 'scripts/unix.sh') }}
           path: work/cache.tar.zst
       - name: Build and verify
-        run: mise run unix
+        run: |
+          if [[ $SDK == musl ]]; then
+            docker run --rm -e GITHUB_ACTIONS=true -e CPU -e SDK=linux -v "$PWD:/src" -w /src alpine:3.23 sh -ec '
+              apk add --no-cache bash git jq build-base python3 py3-mako py3-jinja2 py3-packaging py3-jsonschema meson ninja nasm pkgconf libass-dev dav1d-dev gnutls-dev libva-dev alsa-lib-dev mesa-dev patchelf zstd linux-headers
+              MUSL=1 bash scripts/unix.sh'
+          else
+            mise run unix
+          fi
       - uses: actions/cache/save@v4
         if: ${{ !cancelled() && steps.deps.outputs.cache-hit != 'true' && !inputs.clean && hashFiles('work/cache.ready') != '' }}
         with:
@@ -230,6 +255,7 @@ jobs:
 
   apple:
     needs: unix
+    if: inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'apple'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4

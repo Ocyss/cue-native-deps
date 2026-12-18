@@ -5,7 +5,7 @@ mkdir -p work/src dist
 root=$PWD
 prefix=$root/work/prefix
 export PYTHONPATH="$root/work/python"
-uv pip install --target "$PYTHONPATH" mako jinja2 packaging jsonschema
+if [[ -z ${MUSL:-} ]]; then uv pip install --target "$PYTHONPATH" mako jinja2 packaging jsonschema; fi
 export PKG_CONFIG_PATH="$prefix/lib/pkgconfig"
 fetch() {
     local dir=work/src/$1
@@ -76,7 +76,9 @@ EOF
     common+=(--cross-file="$root/work/cross.ini")
     ff+=(--enable-cross-compile --target-os=darwin --arch="$family" --cc="clang -target $triple"
          --sysroot="$sysroot" --enable-securetransport --enable-videotoolbox --disable-vulkan)
-    mpv+=(-Dswift-build=disabled -Davfoundation=disabled -Dc_link_args=-lc++)
+    mpv+=(-Dswift-build=disabled -Davfoundation=disabled -Db_lundef=true
+        "-Dc_link_args=['-lc++','-framework','CoreGraphics','-framework','CoreVideo','-framework','VideoToolbox']"
+        "-Dobjc_link_args=['-lc++','-framework','CoreGraphics','-framework','CoreVideo','-framework','VideoToolbox']")
     if [[ $SDK == macosx ]]; then
         library=libffmpeg.dylib
         player=libmpv.2.dylib
@@ -86,13 +88,13 @@ EOF
         player=Libmpv
         mpv+=(-Dcoreaudio=disabled -Dcocoa=disabled -Daudiounit=enabled -Dvideotoolbox-gl=disabled)
         if [[ $SDK != xros ]]; then mpv+=(-Dios-gl=enabled); fi
-        printf '#!/usr/bin/env python3\nprint(",0.0")\n' > work/src/mpv/TOOLS/macos-sdk-version.py
+        printf '#!/usr/bin/env python3\nprint("%s,0.0", end="")\n' "$sysroot" > work/src/mpv/TOOLS/macos-sdk-version.py
     fi
     fetch freetype freetype/freetype .static.freetype2
     fetch fribidi fribidi/fribidi .static.fribidi
     fetch harfbuzz harfbuzz/harfbuzz .static.harfbuzz
     fetch ass libass/libass .static.libass
-    dep freetype -Dharfbuzz=disabled -Dtests=disabled -Dbrotli=disabled -Dpng=disabled -Dbzip2=disabled
+    dep freetype -Dhvf=disabled -Dharfbuzz=disabled -Dtests=disabled -Dbrotli=disabled -Dpng=disabled -Dbzip2=disabled
     dep fribidi -Ddocs=false -Dbin=false -Dtests=false
     dep harfbuzz -Dicu=disabled -Dglib=disabled -Dutilities=disabled -Dtests=disabled -Ddocs=disabled -Dbenchmark=disabled
     dep ass -Dfontconfig=disabled -Dcoretext=enabled -Dtest=disabled -Dcompare=disabled -Dprofile=disabled -Dfuzz=disabled -Dcheckasm=disabled
@@ -135,6 +137,7 @@ else
         for p in "${parts[@]}"; do cp -R "$prefix/include/$p" dist/ffheaders/; done
     fi
     for f in dist/runtime/*; do
+        lipo -verify_arch "$CPU" "$f"
         otool -L "$f"
         if otool -L "$f" | grep -E '(/opt/homebrew|/usr/local|/Users/)' | grep -v ':$'; then exit 1; fi
         codesign --force -s - "$f"

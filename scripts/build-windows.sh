@@ -26,10 +26,12 @@ fetch_source() {
 fetch_source ffmpeg https://github.com/FFmpeg/FFmpeg.git
 fetch_source mpv https://github.com/mpv-player/mpv.git
 
+ffarch=$ARCH
+if [[ $ARCH == i686 ]]; then ffarch=x86; fi
 mkdir work/ffbuild
 (
     cd work/ffbuild
-    ../ffmpeg/configure --prefix="$prefix" --shlibdir="$prefix/bin" --arch="$ARCH" --target-os=mingw32 \
+    ../ffmpeg/configure --prefix="$prefix" --shlibdir="$prefix/bin" --arch="$ffarch" --target-os=mingw32 \
         --enable-cross-compile --cross-prefix="$target-" --pkg-config=pkgconf \
         --pkg-config-flags=--static --disable-shared --enable-static --enable-pic \
         --disable-programs --disable-doc --disable-avdevice --disable-devices \
