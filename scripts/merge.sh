@@ -2,8 +2,12 @@
 set -euo pipefail
 platform=$1 prefix=$2 build=$3 cc=$4
 lib=$prefix/lib
-grep -Fx '#define FFMPEG_LICENSE "LGPL version 2.1 or later"' "$build/config.h"
-for opt in GPL NONFREE VERSION3; do
+version=2.1
+v3=0
+if [[ $platform == android ]]; then version=3; v3=1; fi
+grep -Fx "#define FFMPEG_LICENSE \"LGPL version $version or later\"" "$build/config.h"
+grep -Fx "#define CONFIG_VERSION3 $v3" "$build/config.h"
+for opt in GPL NONFREE; do
     grep -Fx "#define CONFIG_$opt 0" "$build/config.h"
 done
 

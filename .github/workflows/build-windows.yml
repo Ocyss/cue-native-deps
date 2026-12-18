@@ -157,5 +157,5 @@ jobs:
           tag="native-${GITHUB_SHA:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Cue Windows x86_64 + Android arm64 · ${GITHUB_SHA:0:12}" \
-            --notes "Windows now uses ffmpeg.dll and libmpv-2.dll. Android arm64 AAR includes libmpv.so and merged libavcodec.so. FFmpeg LGPL 2.1+, mpv GPL disabled. See manifests, source archives and tagged build scripts." \
+            --notes "Windows now uses ffmpeg.dll and libmpv-2.dll. Android arm64 AAR includes libmpv.so and merged libavcodec.so. FFmpeg LGPL 2.1+ on Windows, LGPL 3.0+ on Android (mbedTLS), mpv GPL disabled. See manifests, source archives and tagged build scripts." \
             ./*.tar.zst ./*.aar ./*.json SHA256SUMS*

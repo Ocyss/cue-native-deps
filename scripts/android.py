@@ -7,7 +7,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 from elftools.elf.elffile import ELFFile
 
 manifest = dict(abi="arm64-v8a", minSdk=26, targetSdk=36, commit=os.environ["GITHUB_SHA"],
-                ffmpeg_license="LGPL-2.1-or-later", mpv_gpl=False,
+                ffmpeg_license="LGPL-3.0-or-later", mpv_gpl=False,
                 components=dict(line.split() for line in Path("work/components.txt").read_text().splitlines()),
                 libraries={})
 system = set("libc.so libdl.so libm.so liblog.so libandroid.so libmediandk.so libz.so libEGL.so libGLESv2.so libGLESv3.so libOpenSLES.so libaaudio.so libjnigraphics.so libvulkan.so".split())
