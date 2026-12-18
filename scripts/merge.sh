@@ -26,7 +26,7 @@ for part in avcodec avformat avfilter swresample swscale avutil; do
 text = open(sys.argv[1]).read().split("global:")[1].split("local:")[0]
 patterns = re.findall(r"([a-zA-Z_][a-zA-Z_0-9*]*)\s*;", text)
 for symbol in map(str.strip, sys.stdin):
-    if any(fnmatch.fnmatchcase(symbol, p) for p in patterns):
+    if symbol.isidentifier() and any(fnmatch.fnmatchcase(symbol, p) for p in patterns):
         print(symbol)' "work/ffmpeg/$base/$base.v" >> work/exports
     else
         llvm-nm -D --defined-only -j "$lib/$base.so" | sed 's/@.*//' | grep -E '^(av|swr|sws)' >> work/exports

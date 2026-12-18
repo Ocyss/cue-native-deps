@@ -46,7 +46,7 @@ mkdir work/ffbuild
     make -j"$(nproc)"
     make install
 )
-bash scripts/merge.sh windows "$prefix" "$PWD/work/ffbuild" "$target-gcc"
+bash scripts/merge.sh windows "$prefix" "$PWD/work/ffbuild" "$target-g++"
 
 meson setup work/mpbuild work/mpv --prefix="$prefix" --cross-file="$sdk/cross.ini" \
     --wrap-mode=nofallback --default-library=shared --prefer-static --buildtype=release \
