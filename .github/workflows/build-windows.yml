@@ -25,6 +25,7 @@ permissions:
 
 jobs:
   build:
+    if: "!contains(github.event.head_commit.message, '[unix only]') || github.ref == 'refs/heads/main'"
     strategy:
       fail-fast: false
       matrix:
@@ -128,6 +129,7 @@ jobs:
           mise exec -- python scripts/smoke.py
 
   android:
+    if: "!contains(github.event.head_commit.message, '[unix only]') || github.ref == 'refs/heads/main'"
     strategy:
       fail-fast: false
       matrix:
@@ -170,4 +172,48 @@ jobs:
           path: dist/
           if-no-files-found: error
           compression-level: 0
+
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {sdk: linux, cpu: x86_64, runner: ubuntu-24.04}
+          - {sdk: linux, cpu: aarch64, runner: ubuntu-24.04-arm}
+          - {sdk: macosx, cpu: arm64, runner: macos-15}
+          - {sdk: macosx, cpu: x86_64, runner: macos-15}
+          - {sdk: iphoneos, cpu: arm64, runner: macos-15}
+          - {sdk: iphonesimulator, cpu: arm64, runner: macos-15}
+          - {sdk: appletvos, cpu: arm64, runner: macos-15}
+          - {sdk: appletvsimulator, cpu: arm64, runner: macos-15}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    env:
+      CPU: ${{ matrix.cpu }}
+      SDK: ${{ matrix.sdk }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v3
+        with:
+          install: false
+      - name: Prepare tools
+        run: |
+          mise trust
+          mise use --path mise.local.toml python@3.12 ninja@1.13.1 uv@0.9.18 meson@1.11
+          if [[ $SDK == linux ]]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y nasm libass-dev libdav1d-dev libgnutls28-dev libva-dev libasound2-dev libpulse-dev libegl-dev libgl-dev libxrandr-dev libxpresent-dev libxss-dev libxinerama-dev libxkbcommon-dev libwayland-dev wayland-protocols patchelf
+          else
+            for tool in nasm pkg-config zstd; do command -v "$tool" || brew install "$tool"; done
+          fi
+      - name: Build and verify
+        run: mise run unix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.sdk }}-${{ matrix.cpu }}
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
 

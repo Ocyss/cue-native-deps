@@ -6,3 +6,6 @@ run = "bash scripts/bootstrap.sh"
 
 [tasks.android]
 run = "bash scripts/build-android.sh"
+
+[tasks.unix]
+run = "bash scripts/unix.sh"
