@@ -232,6 +232,7 @@ jobs:
         with:
           key: unix1-${{ matrix.sdk }}-${{ matrix.cpu }}-${{ hashFiles('versions.json', 'scripts/unix.sh') }}
           path: work/cache.tar.zst
+          restore-keys: unix1-${{ matrix.sdk }}-${{ matrix.cpu }}-dc4bdab2cbab7d36d528a25cfd2d3b5cf20671502a5f541d5cc2335eac78eb9b
       - name: Build and verify
         run: |
           if [[ $SDK == musl ]]; then
