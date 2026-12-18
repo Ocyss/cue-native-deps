@@ -50,7 +50,7 @@ CI 检查 ELF 架构、16 KiB 段对齐、依赖、JNI 和播放接口导出。�
 1. `mise run bootstrap` 在 Linux runner 上用 `mise use` 将 Python、CMake、Ninja、uv 和 Meson 写入临时的 `mise.local.toml`。Autotools、NASM、pkgconf 等系统依赖通过 apt 补齐，Python 包由 uv 安装。Windows 测试同样通过 mise 安装 Python。仓库不要求在本地运行这些任务。
 2. `mise run ci` 从 [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw/releases) 下载指定的 UCRT 工具链并验证 SHA256。`scripts/prepare.py` 按 [versions.json](versions.json) 浅取 [zhongfly/mpv-winbuild-cmake](https://github.com/zhongfly/mpv-winbuild-cmake) 和依赖提交。libiconv 版本与哈希由固定配方指定。
 3. [静态依赖清单](patches/static.cmake) 复用上游 CMake 配方，保留 shaderc、SPIRV-Cross、Vulkan、libplacebo、libass、dav1d 等，使用 DirectWrite 查找字体。缓存包含工具链和静态库，排除 FFmpeg 与 mpv。变更静态依赖或配方会更换缓存键。
-4. [媒体库脚本](scripts/build-windows.sh) 用 FFmpeg 各共享库的公开符号生成导出表，再合并静态归档，保留常用内置解码器、解封装器、网络、Schannel、DXVA2、D3D11VA 和 Vulkan，关闭程序、编码器、封装器和设备。mpv 只构建共享 libmpv，其他依赖优先静态链接。未启用单独的 libdovi、脚本引擎或 DVD 导航。
+4. [媒体库脚本](scripts/build-windows.sh) 按 FFmpeg 各组件的 `.v` 规则从静态库生成导出表，再合并静态归档，保留常用内置解码器、解封装器、网络、Schannel、DXVA2、D3D11VA 和 Vulkan，关闭程序、编码器、封装器和设备。mpv 只构建共享 libmpv，其他依赖优先静态链接。未启用单独的 libdovi、脚本引擎或 DVD 导航。
 5. Linux 检查 PE 架构、关键导出和直接导入关系。要求 `libmpv-2.dll` 导入 `ffmpeg.dll`。Windows 从压缩包加载所有库，检查依赖并通过空音频输出播放 WAV 到 EOF。此测试不覆盖真实显卡、音频设备或网络播放。
 
 升级时修改 `versions.json` 中相应的完整提交 SHA。升级 LLVM-MinGW 时同时更新发行日期与 Linux x86_64 UCRT 压缩包的 SHA256。上游配方结构变化时需一并检查替换规则。版本固定覆盖主要源码和交叉工具链，runner、系统包和辅助 Python 包仍可能变化。

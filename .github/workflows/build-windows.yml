@@ -124,6 +124,7 @@ jobs:
       - run: |
           mise trust
           mise run bootstrap
+          mise use --path mise.local.toml meson@1.11
           sudo apt-get install -y gperf
           mise run android
       - uses: actions/upload-artifact@v4

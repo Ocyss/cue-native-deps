@@ -21,9 +21,13 @@ for part in avcodec avformat avfilter swresample swscale avutil; do
     pc=$lib/pkgconfig/$base.pc
     echo "$part $(awk '/^Version:/ {print $2}' "$pc")" >> work/components.txt
     if [[ $platform == windows ]]; then
-        python -c 'import pefile,sys
-for e in pefile.PE(sys.argv[1]).DIRECTORY_ENTRY_EXPORT.symbols:
-    if e.name: print(e.name.decode())' "$prefix/bin/$part"-*.dll >> work/exports
+        "$target-nm" -g --defined-only -j "$build/$base/$base.a" |
+            python -c 'import fnmatch,re,sys
+text = open(sys.argv[1]).read().split("global:")[1].split("local:")[0]
+patterns = re.findall(r"([a-zA-Z_][a-zA-Z_0-9*]*)\s*;", text)
+for symbol in map(str.strip, sys.stdin):
+    if any(fnmatch.fnmatchcase(symbol, p) for p in patterns):
+        print(symbol)' "work/ffmpeg/$base/$base.v" >> work/exports
     else
         llvm-nm -D --defined-only -j "$lib/$base.so" | sed 's/@.*//' | grep -E '^(av|swr|sws)' >> work/exports
     fi

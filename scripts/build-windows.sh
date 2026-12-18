@@ -31,7 +31,7 @@ mkdir work/ffbuild
     cd work/ffbuild
     ../ffmpeg/configure --prefix="$prefix" --shlibdir="$prefix/bin" --arch=x86_64 --target-os=mingw32 \
         --enable-cross-compile --cross-prefix="$target-" --pkg-config=pkgconf \
-        --pkg-config-flags=--static --enable-shared --enable-static --enable-pic \
+        --pkg-config-flags=--static --disable-shared --enable-static --enable-pic \
         --disable-programs --disable-doc --disable-avdevice --disable-devices \
         --disable-encoders --disable-muxers --disable-gpl --disable-nonfree \
         --disable-autodetect --enable-w32threads --enable-x86asm \
