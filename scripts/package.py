@@ -18,15 +18,14 @@ symbols = {
     "swscale": ["sws_scale"],
     "libmpv": ["mpv_create", "mpv_initialize", "mpv_render_context_create"],
 }
+symbols = {"libmpv": symbols.pop("libmpv"), "ffmpeg": sum(symbols.values(), [])}
 files = sorted(runtime.iterdir())
 if len(files) != len(symbols):
     raise SystemExit(f"Unexpected runtime contents: {files}")
 libraries = {}
 for name, required in symbols.items():
-    dll, = runtime.glob(f"{name}-*.dll")
-    major = int(re.fullmatch(rf"{name}-(\d+)\.dll", dll.name)[1])
-    if name == "libmpv" and major != 2:
-        raise SystemExit("Expected libmpv ABI 2")
+    dll = runtime / ("libmpv-2.dll" if name == "libmpv" else "ffmpeg.dll")
+    major = 2 if name == "libmpv" else None
     pe = pefile.PE(str(dll))
     if pe.FILE_HEADER.Machine != 0x8664 or not pe.is_dll():
         raise SystemExit(f"Expected x64 DLL: {dll}")
@@ -52,7 +51,9 @@ for name, required in symbols.items():
 missing = {v["file"] for k, v in libraries.items() if k != "libmpv"} - set(libraries["libmpv"]["imports"])
 if missing:
     raise SystemExit(f"libmpv does not directly import {missing}")
-manifest = dict(platform="windows", arch="x86_64", commit=os.environ["GITHUB_SHA"],
+manifest = dict(components=dict(line.split() for line in Path("work/components.txt").read_text().splitlines()),
+                ffmpeg_license="LGPL-2.1-or-later", mpv_gpl=False,
+                platform="windows", arch="x86_64", commit=os.environ["GITHUB_SHA"],
                 versions=json.loads(Path("versions.json").read_text()), libraries=libraries)
 data = json.dumps(manifest, indent=2) + "\n"
 (runtime / "manifest.json").write_text(data)

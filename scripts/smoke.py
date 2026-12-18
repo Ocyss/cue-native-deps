@@ -16,8 +16,8 @@ if (out / "manifest.json").read_bytes() != Path("dist/manifest.json").read_bytes
 libraries = json.loads((out / "manifest.json").read_text())["libraries"]
 names = {x["file"] for x in libraries.values()}
 system = Path(os.environ["SystemRoot"]) / "System32"
-if len(names) != 7 or names != {x.name for x in out.glob("*.dll")}:
-    raise SystemExit("Expected exactly seven DLLs")
+if names != {"libmpv-2.dll", "ffmpeg.dll"} or names != {x.name for x in out.glob("*.dll")}:
+    raise SystemExit("Expected exactly two DLLs")
 for item in libraries.values():
     dll = out / item["file"]
     if hashlib.sha256(dll.read_bytes()).hexdigest() != item["sha256"]:
@@ -30,6 +30,14 @@ for item in libraries.values():
 
 # LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32
 loaded = {name: c.CDLL(str(out / name), winmode=0x900) for name in names}
+ffmpeg = loaded["ffmpeg.dll"]
+for part, version in json.loads((out / "manifest.json").read_text())["components"].items():
+    license_fn = getattr(ffmpeg, part + "_license")
+    license_fn.restype = c.c_char_p
+    if license_fn() != b"LGPL version 2.1 or later":
+        raise SystemExit(f"Unexpected license for {part}")
+    if getattr(ffmpeg, part + "_version")() >> 16 != int(version.split(".")[0]):
+        raise SystemExit(f"ABI mismatch for {part}")
 mpv = loaded["libmpv-2.dll"]
 ptr, string = c.c_void_p, c.c_char_p
 

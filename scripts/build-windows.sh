@@ -31,7 +31,7 @@ mkdir work/ffbuild
     cd work/ffbuild
     ../ffmpeg/configure --prefix="$prefix" --shlibdir="$prefix/bin" --arch=x86_64 --target-os=mingw32 \
         --enable-cross-compile --cross-prefix="$target-" --pkg-config=pkgconf \
-        --pkg-config-flags=--static --enable-shared --disable-static \
+        --pkg-config-flags=--static --enable-shared --enable-static --enable-pic \
         --disable-programs --disable-doc --disable-avdevice --disable-devices \
         --disable-encoders --disable-muxers --disable-gpl --disable-nonfree \
         --disable-autodetect --enable-w32threads --enable-x86asm \
@@ -46,20 +46,18 @@ mkdir work/ffbuild
     make -j"$(nproc)"
     make install
 )
-for name in avcodec avformat avutil avfilter swresample swscale; do
-    test -f "$prefix/lib/lib$name.dll.a"
-    test ! -f "$prefix/lib/lib$name.a"
-done
+bash scripts/merge.sh windows "$prefix" "$PWD/work/ffbuild" "$target-gcc"
 
 meson setup work/mpbuild work/mpv --prefix="$prefix" --cross-file="$sdk/cross.ini" \
     --wrap-mode=nofallback --default-library=shared --prefer-static --buildtype=release \
     -Dlibmpv=true -Dcplayer=false -Dbuild-date=false -Dgpl=false -Dlibavdevice=disabled \
     -Dwasapi=enabled -Dshaderc=enabled -Dspirv-cross=enabled -Dd3d11=enabled \
     -Dd3d-hwaccel=enabled -Dd3d9-hwaccel=enabled -Dvulkan=enabled -Dgl-win32=enabled
+python scripts/check-mpv.py work/mpbuild
 ninja -C work/mpbuild libmpv-2.dll
 
 mkdir work/runtime
-cp "$prefix"/bin/{avcodec,avformat,avutil,avfilter,swresample,swscale}-*.dll \
+cp "$prefix/bin/ffmpeg.dll" \
     work/mpbuild/libmpv-2.dll work/runtime/
 "$target-strip" --strip-unneeded work/runtime/*.dll
 python scripts/package.py

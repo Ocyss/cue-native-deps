@@ -1,4 +1,5 @@
 {
+  "android_recipe": "2353421a51399e751780e90ef594dd72f781ef26",
   "recipe": "75033c1e5b207aee88d0c44a5839331ba64dfb5d",
   "llvm_mingw": {
     "release": "20261215",

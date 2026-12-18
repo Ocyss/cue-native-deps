@@ -1,4 +1,4 @@
-name: Windows x86_64 runtime
+name: Cue native runtimes
 
 on:
   push:
@@ -42,8 +42,8 @@ jobs:
           mise run --dry-run ci
       - id: key
         run: |
-          hash=$(jq -Sc 'del(.ffmpeg, .mpv)' versions.json | sha256sum | cut -d' ' -f1)
-          echo "key=win64-llvm-$hash-${{ hashFiles('mise.toml', 'scripts/bootstrap.sh', 'scripts/prepare.py', 'scripts/static.sh', 'patches/**') }}" >> "$GITHUB_OUTPUT"
+          hash=$(jq -Sc 'del(.ffmpeg, .mpv, .android_recipe)' versions.json | sha256sum | cut -d' ' -f1)
+          echo "key=win64-llvm-$hash-${{ hashFiles('scripts/bootstrap.sh', 'scripts/prepare.py', 'scripts/static.sh', 'patches/**') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
         id: sdk
         if: ${{ !inputs.clean }}
@@ -111,8 +111,30 @@ jobs:
           mise use --path mise.local.toml python@3.14
           mise exec -- python scripts/smoke.py
 
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v3
+        with:
+          install: false
+      - run: |
+          mise trust
+          mise run bootstrap
+          sudo apt-get install -y gperf
+          mise run android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+
   release:
-    needs: smoke
+    needs: [smoke, android]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
     runs-on: ubuntu-24.04
     permissions:
@@ -122,14 +144,18 @@ jobs:
         with:
           name: windows-x86_64
           path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-arm64
+          path: dist
       - name: Publish verified archives
         working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum --check SHA256SUMS
-          tag="windows-x86_64-${GITHUB_SHA:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          sha256sum --check SHA256SUMS SHA256SUMS.android
+          tag="native-${GITHUB_SHA:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Cue Windows x86_64 · ${GITHUB_SHA:0:12}" \
-            --notes "Runtime: cue-native-windows-x86_64.tar.zst. See manifest.json for ABI versions, imports and source revisions. Corresponding sources are in both source archives and the tagged repository." \
-            ./*.tar.zst manifest.json SHA256SUMS
+            --title "Cue Windows x86_64 + Android arm64 · ${GITHUB_SHA:0:12}" \
+            --notes "Windows now uses ffmpeg.dll and libmpv-2.dll. Android arm64 AAR includes libmpv.so and merged libavcodec.so. FFmpeg LGPL 2.1+, mpv GPL disabled. See manifests, source archives and tagged build scripts." \
+            ./*.tar.zst ./*.aar ./*.json SHA256SUMS*
