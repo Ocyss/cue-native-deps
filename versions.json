@@ -1,0 +1,33 @@
+{
+  "recipe": "75033c1e5b207aee88d0c44a5839331ba64dfb5d",
+  "llvm_mingw": {
+    "release": "20261215",
+    "sha256": "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be"
+  },
+  "ffmpeg": "3f04372a0bbf1ef52c5ba8ead21f456fef4d1955",
+  "mpv": "af46702b0501c33c3affee36bd0b2ea871528b83",
+  "static": {
+    "zlib": "cdc4c87c9882a012ff7ab1f7d3df1867ae21c64f",
+    "libjpeg": "1c00544ba99ec151c3f4aa3c93c099f9079950cc",
+    "lcms2": "98220431139b5d71a9543fa8505e94846dc8fcdf",
+    "libpng": "b24360e72c5de99eadd3fe9907367758682d4b83",
+    "fribidi": "15393e4937aa95bcf865d92143735746aeb654fa",
+    "brotli": "717514a67b3f8abf53365d4471a102a60fff8ef5",
+    "freetype2": "e907734096c3c0d4c6eff8774e71d28338d059b7",
+    "harfbuzz": "55bf903bbe1ef1410afbb4e7eae613689ac165be",
+    "libunibreak": "9266fa15190eb2017476e6315b5176143a8f80b3",
+    "libass": "e8d515ae1b7021fa2c888daec730b7a90bd6f276",
+    "xxhash": "2ec67caeb18ec15ae60c0853174331089acddfc0",
+    "dav1d": "cb287e947ecb40e1fb6626212143fdb35743c5a7",
+    "spirv-headers": "ce4f29cd5a7b810166292fcf2bb0f7fb9918c60e",
+    "spirv-tools": "233e5476792e94b8db96db8e6680e3d543537e91",
+    "spirv-cross": "41c2648c7d1d45b9c97922af2f6ad75e26802c29",
+    "glslang": "3bd74a3775e0a65710cbc2d40e9e5e1fc9046342",
+    "vulkan-header": "b32b336a4e540ca06c830c48deee337b6f5bca20",
+    "vulkan": "624db06fcf3e47160a13aa9651601dc0f147c0dd",
+    "shaderc": "159cccb8c9cd6df56050da7c9c8b205c51c878ed",
+    "glad": "77b3de37c6ab0bb4ceec49927e1fc8b30634f7a6",
+    "fast_float": "dd25733fc73159330a883da357632ca517e17703",
+    "libplacebo": "4cae5a1bdc32084b4757eca9906433d56f3aa3d4"
+  }
+}
