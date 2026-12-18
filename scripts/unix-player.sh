@@ -1,5 +1,10 @@
 # Sourced by unix.sh after the cached dependency build.
 if [[ $SDK != linux && $SDK != macosx ]]; then
+    frameworks="['AVFoundation']"
+    if [[ $SDK != xros ]]; then frameworks="['AVFoundation', 'OpenGLES']"; fi
+    sed -i.orig "/^libmpv = library/i\\
+dependencies += dependency('appleframeworks', modules: $frameworks)
+" work/src/mpv/meson.build
     # mpv normally enables Objective-C only when a macOS SDK was detected.
     sed -i.bak "/^if macos_sdk_version != '0.0'/s/.*/if darwin/" work/src/mpv/meson.build
 fi
