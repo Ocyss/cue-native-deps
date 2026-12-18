@@ -51,7 +51,7 @@ bash scripts/merge.sh windows "$prefix" "$PWD/work/ffbuild" "$target-g++"
 meson setup work/mpbuild work/mpv --prefix="$prefix" --cross-file="$sdk/cross.ini" \
     --wrap-mode=nofallback --default-library=shared --prefer-static --buildtype=release \
     -Dlibmpv=true -Dcplayer=false -Dbuild-date=false -Dgpl=false -Dlibavdevice=disabled \
-    -Dc_link_args=-lc++,-lunwind -Dcpp_link_args=-lc++,-lunwind \
+    "-Dc_link_args=['-lc++','-lunwind']" "-Dcpp_link_args=['-lc++','-lunwind']" \
     -Dwasapi=enabled -Dshaderc=enabled -Dspirv-cross=enabled -Dd3d11=enabled \
     -Dd3d-hwaccel=enabled -Dd3d9-hwaccel=enabled -Dvulkan=enabled -Dgl-win32=enabled
 python scripts/check-mpv.py work/mpbuild
