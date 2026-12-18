@@ -37,7 +37,7 @@ else
         for p in "${parts[@]}"; do cp -R "$prefix/include/$p" dist/ffheaders/; done
     fi
     for f in dist/runtime/*; do
-        lipo -verify_arch "$CPU" "$f"
+        lipo "$f" -verify_arch "$CPU"
         otool -L "$f"
         if otool -L "$f" | grep -E '(/opt/homebrew|/usr/local|/Users/)' | grep -v ':$'; then exit 1; fi
         codesign --force -s - "$f"

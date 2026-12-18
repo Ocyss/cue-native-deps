@@ -9,7 +9,7 @@ def run(*args):
 
 def combine(paths, out):
     run("lipo", "-create", *paths, "-output", out)
-    run("lipo", "-verify_arch", "arm64", "x86_64", out)
+    run("lipo", out, "-verify_arch", "arm64", "x86_64")
     run("codesign", "--force", "-s", "-", out)
 
 incoming = Path("incoming").resolve()
@@ -29,7 +29,8 @@ for name in ("FFmpeg", "Libmpv"):
         framework.mkdir(parents=True)
         binary = framework / name
         shutil.copy2(source / "runtime" / name, binary)
-        run("lipo", "-verify_arch", "arm64", binary)
+        run("lipo", binary, "-verify_arch", "arm64")
+        binary.chmod(0o755)
         run("codesign", "--remove-signature", binary)
         shutil.copytree(source / ("headers" if name == "Libmpv" else "ffheaders"), framework / "Headers")
         metadata = dict(CFBundleIdentifier="icu.ocyss.cue." + name, CFBundleName=name,
