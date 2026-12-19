@@ -324,4 +324,3 @@ jobs:
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Cue native · ${GITHUB_SHA:0:12}" \
             --notes "Windows, Android, Linux, macOS, iOS and tvOS. Android now loads libffmpeg.so. FFmpeg LGPL 3+ on Android and LGPL 2.1+ elsewhere. mpv GPL disabled. See manifest.json, LICENSES and sources." ./*
-
