@@ -22,7 +22,7 @@ def pack(folder, dest):
     sp.run(["tar", "--zstd", "-cf", dest, "-C", folder, "."], check=True)
 
 def register(name, asset, **data):
-    targets[name] = dict(asset=asset.name, sha256=sha(asset), **data)
+    targets[name] = dict(asset=asset.name, bytes=asset.stat().st_size, sha256=sha(asset), **data)
 
 def read(path):
     return json.loads(path.read_text())
@@ -69,7 +69,8 @@ for sdk, cpus in [("linux", ["x86_64", "aarch64"]), ("macosx", ["arm64", "x86_64
         name = f"linux-{cpu}-gnu" if sdk == "linux" else "macos-" + cpu.replace("arm64", "aarch64")
         asset = dist / f"cue-native-{name}.tar.zst"
         pack(folder / "runtime", asset)
-        register(name, asset, components=read(folder / "components.json"))
+        register(name, asset, components=read(folder / "components.json"),
+                 libraries={p.name: sha(p) for p in (folder / "runtime").iterdir()})
 asset = dist / "cue-native-macos-universal.tar.zst"
 pack(src / "apple/universal", asset)
 register("macos-universal", asset, arch=["arm64", "x86_64"])
@@ -84,7 +85,8 @@ sources.mkdir()
 notices.mkdir()
 for path in [*sorted(src.glob("windows-x86_64/*sources.tar.zst")),
              src / "android-arm64-v8a/android-sources.tar.zst",
-             src / "linux-x86_64/sources.tar.zst", src / "macosx-arm64/sources.tar.zst"]:
+             src / "linux-x86_64/sources.tar.zst", src / "macosx-arm64/sources.tar.zst",
+             src / "iphoneos-arm64/sources.tar.zst"]:
     label = path.parent.name + "-" + path.name
     shutil.copy2(path, sources / label)
     with sp.Popen(["zstd", "-dc", path], stdout=sp.PIPE) as proc:
@@ -100,7 +102,10 @@ for path in [*sorted(src.glob("windows-x86_64/*sources.tar.zst")),
 sp.run(["git", "archive", "--output=sources/build.tar", "HEAD"], check=True)
 pack(sources, dist / "sources.tar.zst")
 pack(notices, dist / "LICENSES.tar.zst")
-manifest = dict(commit=commit, versions=read(Path("versions.json")), components=components, targets=targets)
+if len(targets) != 13:
+    raise SystemExit("Incomplete release")
+manifest = dict(commit=commit, mpv_gpl=False, ffmpeg_license={"android": "LGPL-3.0-or-later", "other": "LGPL-2.1-or-later"},
+                versions=read(Path("versions.json")), components=components, targets=targets)
 (dist / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 checks = "".join(f"{sha(p)}  {p.name}\n" for p in sorted(dist.iterdir()))
 (dist / "SHA256SUMS").write_text(checks)

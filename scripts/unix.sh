@@ -87,7 +87,14 @@ EOF
         library=FFmpeg
         player=Libmpv
         mpv+=(-Dswift-build=disabled -Dcoreaudio=disabled -Dcocoa=disabled -Daudiounit=enabled -Dvideotoolbox-gl=disabled)
-        if [[ $SDK != xros ]]; then mpv+=(-Dios-gl=enabled); fi
+        if [[ $SDK == xros ]]; then
+            # visionOS has VideoToolbox but no OpenGLES pixel-buffer compatibility key.
+            sed -i.orig 's/kCVPixelBufferOpenGLESCompatibilityKey/kCVPixelBufferMetalCompatibilityKey/g' \
+                work/src/ffmpeg/libavcodec/videotoolbox.c work/src/ffmpeg/libavutil/hwcontext_videotoolbox.c
+            mpv+=(-Dios-gl=disabled)
+        else
+            mpv+=(-Dios-gl=enabled)
+        fi
         printf '#!/usr/bin/env python3\nprint("%s,0.0", end="")\n' "$sysroot" > work/src/mpv/TOOLS/macos-sdk-version.py
     fi
     fetch freetype freetype/freetype .static.freetype2
